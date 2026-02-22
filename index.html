@@ -1,0 +1,313 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="UTF-8">
+<title>DN Raid Planner</title>
+
+<style>
+:root{
+    --bg:#0f1115;
+    --panel:#171a21;
+    --card:#1e222b;
+    --accent:#ff5757;
+    --blue:#5da9ff;
+    --text:#e6e6e6;
+    --sub:#8b90a0;
+    --cap:#3cff8f;
+}
+
+*{box-sizing:border-box}
+
+body{
+    margin:0;
+    font-family:Inter, system-ui, sans-serif;
+    background:var(--bg);
+    color:var(--text);
+}
+
+.wrapper{
+    max-width:1100px;
+    margin:auto;
+    padding:40px 20px;
+}
+
+h1{
+    font-weight:600;
+    letter-spacing:.5px;
+    margin-bottom:30px;
+    color:white;
+}
+
+.grid{
+    display:grid;
+    grid-template-columns: 380px 1fr;
+    gap:40px;
+}
+
+.panel{
+    background:var(--panel);
+    padding:24px;
+    border-radius:14px;
+}
+
+.class-card{
+    background:var(--card);
+    padding:14px;
+    border-radius:10px;
+    margin-bottom:10px;
+    cursor:pointer;
+    transition:.2s;
+    border:1px solid transparent;
+}
+
+.class-card:hover{
+    border:1px solid #2a2f3a;
+}
+
+.selected{
+    border:1px solid var(--accent);
+}
+
+.class-name{
+    font-weight:500;
+}
+
+.skill{
+    font-size:12px;
+    color:var(--sub);
+    margin-top:4px;
+}
+
+.slots{
+    display:grid;
+    grid-template-columns:repeat(4,1fr);
+    gap:10px;
+    margin-bottom:30px;
+}
+
+.slot{
+    background:var(--card);
+    height:60px;
+    border-radius:8px;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    font-size:13px;
+    color:var(--sub);
+}
+
+.bar-wrap{
+    margin-bottom:20px;
+}
+
+.label{
+    display:flex;
+    justify-content:space-between;
+    font-size:14px;
+    margin-bottom:6px;
+    color:var(--sub);
+}
+
+.bar{
+    height:20px;
+    border-radius:20px;
+    background:#22262f;
+    overflow:hidden;
+}
+
+.fill{
+    height:100%;
+    width:0%;
+    display:flex;
+    align-items:center;
+    justify-content:flex-end;
+    padding-right:8px;
+    font-size:12px;
+    font-weight:600;
+}
+
+.physical{
+    background:linear-gradient(90deg,var(--accent),#ff2e2e);
+}
+
+.magic{
+    background:linear-gradient(90deg,var(--blue),#2e6bff);
+}
+
+.cap-indicator{
+    margin-top:10px;
+    font-size:13px;
+}
+
+.cap-ok{
+    color:var(--cap);
+}
+
+.cap-over{
+    color:var(--accent);
+}
+
+button{
+    margin-top:20px;
+    padding:8px 14px;
+    background:transparent;
+    border:1px solid #2a2f3a;
+    color:var(--sub);
+    border-radius:6px;
+    cursor:pointer;
+    transition:.2s;
+}
+
+button:hover{
+    border:1px solid var(--accent);
+    color:white;
+}
+</style>
+</head>
+
+<body>
+
+<div class="wrapper">
+
+<h1>Dragon Nest Raid Planner</h1>
+
+<div class="grid">
+
+<div class="panel">
+<div id="classList"></div>
+</div>
+
+<div class="panel">
+
+<div class="slots" id="slots"></div>
+
+<div class="bar-wrap">
+<div class="label">
+<span>Physical Damage Amp</span>
+<span id="physValue">0%</span>
+</div>
+<div class="bar">
+<div id="physicalBar" class="fill physical"></div>
+</div>
+</div>
+
+<div class="bar-wrap">
+<div class="label">
+<span>Magic Damage Amp</span>
+<span id="magValue">0%</span>
+</div>
+<div class="bar">
+<div id="magicBar" class="fill magic"></div>
+</div>
+</div>
+
+<div id="capInfo" class="cap-indicator"></div>
+
+<button onclick="resetAll()">Reset</button>
+
+</div>
+
+</div>
+</div>
+
+<script>
+
+const CAP = 100;
+const MAX_SLOTS = 8;
+
+const classes = [
+{name:"Swordmaster", skill:"Provoking Slam +1", type:"Both", amp:35},
+{name:"Paladin", skill:"Armor Break +1", type:"Both", amp:18},
+{name:"Saint", skill:"Shock Relic", type:"Both", amp:14},
+{name:"Bowmaster", skill:"Bull's Eye", type:"Both", amp:16},
+{name:"Destroyer", skill:"Flying Swing EX", type:"Both", amp:20},
+{name:"Engineer", skill:"Mecha Duck", type:"Both", amp:12},
+{name:"Physician", skill:"Love Virus", type:"Both", amp:8},
+{name:"Wind Walker", skill:"Blooming Kick EX", type:"Physical", amp:30},
+{name:"Tempest", skill:"Binding Shot EX", type:"Physical", amp:30},
+{name:"Force User", skill:"Force Mirror", type:"Magic", amp:25},
+{name:"Moonlord", skill:"Cyclone Slash EX", type:"Magic", amp:30},
+{name:"Avenger", skill:"Dark Stinger", type:"Both", amp:20},
+{name:"Screamer", skill:"Summon Puppet", type:"Both", amp:18}
+];
+
+let selected=[];
+
+const classList=document.getElementById("classList");
+const slots=document.getElementById("slots");
+
+classes.forEach((c,i)=>{
+    const div=document.createElement("div");
+    div.className="class-card";
+    div.innerHTML=`
+        <div class="class-name">${c.name}</div>
+        <div class="skill">${c.skill} • ${c.amp}%</div>
+    `;
+    div.onclick=()=>{
+        if(selected.includes(i)){
+            selected=selected.filter(x=>x!==i);
+        }else{
+            if(selected.length>=MAX_SLOTS) return;
+            selected.push(i);
+        }
+        update();
+    };
+    classList.appendChild(div);
+});
+
+function update(){
+
+document.querySelectorAll(".class-card").forEach((card,i)=>{
+    card.classList.toggle("selected",selected.includes(i));
+});
+
+slots.innerHTML="";
+for(let i=0;i<MAX_SLOTS;i++){
+    const s=document.createElement("div");
+    s.className="slot";
+    s.innerText=selected[i]!==undefined?classes[selected[i]].name:"Empty";
+    slots.appendChild(s);
+}
+
+let physical=0, magic=0;
+
+selected.forEach(i=>{
+    let c=classes[i];
+    if(c.type==="Physical") physical+=c.amp;
+    else if(c.type==="Magic") magic+=c.amp;
+    else{
+        physical+=c.amp;
+        magic+=c.amp;
+    }
+});
+
+let appliedP=Math.min(physical,CAP);
+let appliedM=Math.min(magic,CAP);
+
+document.getElementById("physicalBar").style.width=appliedP+"%";
+document.getElementById("magicBar").style.width=appliedM+"%";
+
+document.getElementById("physValue").innerText=physical+"%";
+document.getElementById("magValue").innerText=magic+"%";
+
+let capText="";
+if(physical>=100 && magic>=100){
+    capText="<span class='cap-ok'>✓ Both caps reached</span>";
+}else{
+    capText="<span class='cap-over'>Below cap</span>";
+}
+
+document.getElementById("capInfo").innerHTML=capText;
+}
+
+function resetAll(){
+selected=[];
+update();
+}
+
+update();
+
+</script>
+
+</body>
+</html>
